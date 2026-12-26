@@ -31,6 +31,8 @@ window.claude = { use: async name => name === 'db' ? opened.then(() => ({ collec
 navigator.storage?.persist?.().catch(() => { });
 document.addEventListener('DOMContentLoaded', () => {
   const $ = id => document.getElementById(id), say = (t, ms) => { const el = $('toast'); if (!el.hidden) return; el.firstChild.textContent = t; el.lastChild.hidden = true; el.hidden = false; setTimeout(() => { if (el.firstChild.textContent === t) el.hidden = true; }, ms); };
+  // On an iPhone, Safari and the Home Screen app keep separate logs, so point people to the app before they type anything.
+  if (navigator.standalone === false) { $('warn').textContent = 'Add this page to your Home Screen, then use it from there: tap Share, then Add to Home Screen. Anything saved here in Safari stays in Safari.'; $('warn').hidden = false; }
   // Once every file is stored the app opens with no connection. An installed copy looks for a new version when it is opened,
   // and starts using it the next time, or straight away if nothing is being typed.
   if ('serviceWorker' in navigator) {
