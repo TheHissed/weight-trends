@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' data: blob:; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Weights"><meta name="theme-color" content="#a9daf5">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-180.png">
+<title>Weight trends</title>
+<style>
+@font-face{font-family:"Hanken Grotesk";src:url(font/hanken.woff2) format("woff2");font-weight:100 900;font-display:swap}
+:root{color-scheme:light dark;
+--bg:light-dark(#f5fbff,#0e1c29);--ink:light-dark(#983840,#eda3a6);--soft:light-dark(#983840,#eda3a6);--line:light-dark(#bcd9ea,#2b4458);--well:light-dark(#e3f3fc,#172a3a);--bad:var(--ink);
+/* baby blue panel in both themes, hazy red text everywhere, navy lines with black points */
+--field:#a9daf5;--fink:#8f323a;--fsoft:#8f323a;--fline:rgba(18,48,74,.2);--mark:#12304a;--dot:#000;
+--btn:#a9daf5;--btnink:#8f323a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,-apple-system,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;min-height:44px;padding:0 14px;border-radius:10px}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid currentColor;outline-offset:2px}
+input,select,textarea{width:100%;min-height:46px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);-webkit-appearance:none;appearance:none}
+select{padding-right:30px;background-image:linear-gradient(45deg,transparent 50%,var(--soft) 50%),linear-gradient(-45deg,transparent 50%,var(--soft) 50%);background-size:6px 6px;background-position:right 17px center,right 11px center;background-repeat:no-repeat}
+input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--ink);outline-offset:0}
+::placeholder{color:inherit;opacity:.8}
+label{display:block;font-size:15px;font-weight:500}label>input,label>select,label>textarea{margin-top:4px;font-weight:400;font-size:16px}
+h1,h2,p{margin:0}h2{font-size:22px;line-height:1.2}h3{margin:0;font-size:17px}
+.pad{padding-inline:max(16px,calc((100% - 1160px)/2))}
+.main{background:var(--btn);color:var(--btnink);font-weight:600;padding-inline:20px}
+.alt{border:1px solid var(--line);font-weight:600}
+.soft{color:var(--soft);font-size:15px}
+/* colour field */
+#field{background:var(--field);color:var(--fink);padding-block:10px 20px}
+#top{display:flex;gap:8px;align-items:center}
+#people{display:flex;gap:4px;overflow-x:auto;flex:1;scrollbar-width:none;padding:4px}
+#people button{flex:none;font-weight:600;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+[aria-pressed=true]{background:#fff;color:var(--fink)}
+.seg{display:flex;border:1px solid var(--fline);border-radius:12px;padding:2px;flex:none}
+.seg button{min-height:40px;min-width:44px;padding:0 10px;font-weight:600;font-size:15px}
+#say{display:flex;flex-wrap:wrap;gap:4px 32px;align-items:end;justify-content:space-between;padding-block:14px 12px}
+h1{font-size:clamp(30px,5.4vw,48px);line-height:1.06;font-weight:700;letter-spacing:-.02em;text-wrap:balance;overflow-wrap:anywhere}
+#facts{display:flex;flex-wrap:wrap;gap:2px 22px;color:var(--fsoft);margin-top:8px}#facts b{color:var(--fink);font-size:19px}
+#plot{position:relative;height:clamp(250px,42vh,430px)}
+#plot svg{display:block;width:100%;height:100%;touch-action:pan-y;border-radius:8px}
+#plot text{font-size:14px;fill:var(--fsoft)}
+#tip{position:absolute;top:0;pointer-events:none;background:var(--bg);color:var(--ink);border-radius:10px;padding:8px 12px;font-size:14px;line-height:1.4;box-shadow:0 4px 18px rgba(0,0,0,.28);white-space:nowrap;z-index:2}
+#tip b{font-size:17px}#tip i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:7px;vertical-align:middle}
+#bar{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;padding-top:12px}
+#none{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;gap:10px;color:var(--fink)}
+#none button{border:1px solid var(--fline);font-weight:600}
+/* first run */
+#hello{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;align-items:center;padding-block:clamp(16px,5vw,56px)}
+#hello p{margin:14px 0 22px;font-size:18px;color:var(--fsoft);max-width:44ch}
+#hello .go{background:#fff;color:var(--fink);font-weight:700;padding-inline:22px}
+#hello svg{width:100%;max-height:52vh}
+@media(max-width:640px){#hello{grid-template-columns:minmax(0,1fr);gap:16px}#hello svg{max-height:36vh;order:-1}}
+/* below */
+#work{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(28px,6vw,80px);padding-block:28px 72px}
+#work.one{grid-template-columns:minmax(0,1fr)}
+@media(max-width:760px){#work{grid-template-columns:minmax(0,1fr)}}
+#quick{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-top:14px}
+#w{font-size:28px;font-weight:600;min-height:60px}#d{min-height:60px}#quick .main{grid-column:1/-1;min-height:50px}
+#more{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin:12px 0 10px}
+#err{color:var(--bad);font-size:15px;margin-top:8px}
+.head{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px;margin-top:-9px}
+.rows{list-style:none;margin:6px 0 0;padding:0}
+.rows li{border-top:1px solid var(--line)}
+.rows button{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto 6.2em;gap:12px;align-items:center;text-align:left;padding:0 4px;min-height:50px;border-radius:4px}
+.rows button:hover{background:var(--well)}
+.rows b,.rows em{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}.rows em{font-style:normal;color:var(--soft);font-size:15px}
+.rows span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rows span i{display:inline-block;width:18px;height:4px;border-radius:2px;margin-right:10px;vertical-align:middle}
+#keep{display:flex;flex-wrap:wrap;gap:8px;margin-top:26px}#restore1{font-weight:600;text-decoration:underline}#otxt{min-height:110px}
+/* the plain screen: people, graph and the three ways to add a weight. #toggle shows the rest */
+#work{grid-template-rows:auto 1fr;row-gap:20px}#fold{grid-column:1}#toggle{width:100%}
+@media(min-width:761px){#work:not(.one) #list{grid-column:2;grid-row:1/3}}
+.lean :is(#units,#say,#modes,#addh,#hint,#list,[data-new]){display:none!important}
+.lean #plot{height:clamp(280px,50vh,520px);margin-top:12px}
+.lean #work{grid-template-columns:minmax(0,1fr);padding-top:18px}.lean #quick{margin-top:0}
+@media(min-width:761px){.lean #quick{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);align-items:end}.lean #quick .main{grid-column:auto;min-height:60px}}
+/* dialogs */
+dialog{border:0;padding:0;margin:auto;width:min(560px,calc(100% - 24px));max-height:calc(100% - 32px);border-radius:16px;background:var(--bg);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.4)}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+dialog form{padding:20px;display:grid;gap:16px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.ck{display:flex;gap:10px;align-items:center;min-height:44px}.ck input{-webkit-appearance:auto;appearance:auto;width:22px;height:22px;min-height:0;margin:0;flex:none;accent-color:var(--ink)}
+#chips,#going{display:flex;flex-wrap:wrap;gap:8px}#chips{margin-bottom:12px}#chips button,#going button{border:1px solid var(--line);font-weight:600}#chips button[aria-pressed=true]{background:var(--btn);color:var(--btnink)}
+#pick{position:absolute;inset:0 0 auto;z-index:3;display:flex;gap:8px;align-items:center;justify-content:space-between;background:var(--bg);color:var(--ink);border-radius:10px;padding:4px 4px 4px 14px;font-weight:600;box-shadow:0 4px 18px rgba(0,0,0,.28)}
+#svg{cursor:pointer}.all #svg{cursor:default}
+#nbox{margin:10px 0 26px}#notes button{grid-template-columns:minmax(0,1fr) auto}#notes button span{white-space:normal;font-weight:600}
+#tip .in{white-space:normal;width:max-content;max-width:210px}
+.off b{font-weight:400;color:var(--soft)}
+.acts{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;position:sticky;bottom:0;background:var(--bg);padding-block:10px;margin-bottom:-10px}
+.acts .del{margin-right:auto;color:var(--bad);font-weight:600;padding-inline:4px}
+textarea{min-height:170px;line-height:1.5;resize:vertical}
+fieldset{border:0;padding:0;margin:0}legend{font-size:15px;font-weight:500;padding:0;margin-bottom:6px}
+#cols{display:flex;flex-wrap:wrap;gap:8px}#cols label{position:relative;width:44px;height:44px}
+#cols input{position:absolute;inset:0;margin:0;min-height:0;height:44px;padding:0;border-radius:50%;border:0;cursor:pointer;background:var(--c)}
+#cols input:checked{box-shadow:inset 0 0 0 3px var(--c),inset 0 0 0 7px var(--bg)}
+.rv{display:grid;grid-template-columns:64px minmax(0,1fr) 74px minmax(0,1.35fr) 44px;gap:8px;align-items:center;border-top:1px solid var(--line);padding-top:12px}
+.rv.t{grid-template-columns:minmax(0,1fr) 74px minmax(0,1.35fr) 44px}
+.rv img,.rv .ph{width:64px;height:64px;object-fit:cover;border-radius:8px;background:var(--well)}
+.rv p{grid-column:1/-1;font-size:14px;color:var(--soft);margin-top:-2px}.rv p.no{color:var(--bad)}
+.rv button{padding:0;font-size:24px;line-height:1}.rv select{padding-left:10px}
+@media(max-width:480px){.rv{grid-template-columns:56px minmax(0,1fr) 74px 40px}.rv img,.rv .ph{width:56px;height:100px;grid-row:1/3}.rv .dt{grid-column:2/4;grid-row:2}.rv .x{grid-column:4;grid-row:1}.rv.t{grid-template-columns:minmax(0,1fr) 74px 40px}.rv.t .dt{grid-column:1/3}.rv.t .x{grid-column:3}}
+#toast{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:6px;background:var(--field);color:var(--fink);box-shadow:0 4px 18px rgba(0,0,0,.28);border-radius:12px;padding:4px 6px 4px 16px;width:max-content;max-width:calc(100% - 32px);z-index:5}
+#toast span{padding-block:9px}#toast button{font-weight:700;text-decoration:underline}
+#warn{background:light-dark(#ffe9a8,#4a3a00);padding-block:10px;font-size:15px}
+/* clear of the notch and the home bar */
+html{background:var(--field)}body{min-height:100vh}#warn{padding-top:calc(10px + env(safe-area-inset-top))}#warn[hidden]+#field{padding-top:calc(10px + env(safe-area-inset-top))}
+.pad{padding-left:max(16px,env(safe-area-inset-left),calc((100% - 1160px)/2));padding-right:max(16px,env(safe-area-inset-right),calc((100% - 1160px)/2))}
+#work{padding-bottom:calc(72px + env(safe-area-inset-bottom))}#toast{bottom:calc(18px + env(safe-area-inset-bottom))}
+</style></head><body>
+<div id="warn" class="pad" role="status" hidden></div>
+<section id="field" class="pad">
+  <div id="top"><div id="people" role="group" aria-label="People"></div>
+    <div class="seg" id="units" role="group" aria-label="Units"><button data-u="lb">lb</button><button data-u="kg">kg</button></div></div>
+  <div id="hello">
+    <div><h1 id="hi">Opening your log…</h1><div id="start" hidden><p>Add a person for everyone you want to track. Each gets their own log and trend graph.</p><button class="go" id="first">Add the first person</button><button id="restore1">Restore a backup</button></div></div>
+    <svg viewBox="0 0 420 330" aria-hidden="true">
+      <ellipse cx="210" cy="304" rx="180" ry="16" fill="#000" opacity=".2"/>
+      <path d="M52 78Q56 34 100 32H320Q364 34 368 78L384 262Q386 300 346 302H74Q34 300 36 262Z" fill="#f4f1ea"/>
+      <path d="M36 262Q34 300 74 302H346Q386 300 384 262L383 250Q382 284 346 284H74Q38 284 37 250Z" fill="#c9c3b6"/>
+      <path d="M66 82Q70 48 102 46H318Q350 48 354 82L367 244Q368 268 344 269H76Q52 268 53 244Z" fill="#33363b"/>
+      <g stroke="#4b4f56" stroke-width="5" stroke-linecap="round"><path d="M84 176V244M106 176V248M128 178V250M150 184V250M270 184V250M292 178V250M314 176V248M336 176V244"/></g>
+      <circle cx="210" cy="126" r="72" fill="#d8d3c8"/><circle cx="210" cy="126" r="64" fill="#fff"/>
+      <g id="dial"></g><path d="M210 128L240 82" stroke="#983840" stroke-width="5" stroke-linecap="round"/><circle cx="210" cy="128" r="8" fill="#33363b"/>
+      <path d="M166 92A58 58 0 0 1 206 70" stroke="#fff" stroke-width="7" stroke-linecap="round" fill="none" opacity=".8"/>
+    </svg>
+  </div>
+  <div id="view" hidden>
+    <div id="say"><div><h1 id="title"></h1><div id="facts"></div></div><button id="edit" class="alt" style="border-color:var(--fline)">Edit profile</button></div>
+    <div id="plot"><svg id="svg" role="img" tabindex="0"></svg><div id="tip" hidden></div><div id="none" hidden></div><div id="pick" role="status" hidden><span></span><button id="pickx">Cancel</button></div></div>
+    <div id="bar"><div class="seg" id="ranges" role="group" aria-label="Time range"></div>
+      <div class="seg" id="views" role="group" aria-label="Graph shows"><button data-v="day">Daily</button><button data-v="week">Weekly average</button></div>
+      <div class="seg" id="modes" role="group" aria-label="Compare by"><button data-m="w">Weight</button><button data-m="c">Change</button></div></div>
+  </div>
+</section>
+<main id="work" class="pad" hidden>
+  <section id="add"><h2 id="addh">Add a weight</h2>
+    <form id="quick" novalidate><label for="w"><span id="wl">Weight</span><input id="w" inputmode="decimal" autocomplete="off"></label>
+      <label for="d">Date<input id="d" type="date"></label><button class="main" id="save">Save weight</button></form>
+    <p id="err" role="alert" hidden></p>
+    <div id="more"><button class="alt" id="photo">Upload photos</button><button class="alt" id="paste">Paste a list</button></div>
+    <p class="soft" id="hint">Photos are read on this phone, and you check the numbers before saving. Printed lists and screenshots read best. For handwriting, open the photo in Photos, hold a finger on the writing, tap Copy, then use Paste a list. The photos themselves aren't kept.</p>
+    <input id="files" type="file" accept="image/*" multiple hidden></section>
+  <div id="fold"><button id="toggle" class="alt" aria-expanded="false"></button></div>
+  <section id="list"><div class="head"><h2 id="logh">Log</h2><button id="csv" class="alt" hidden>Export CSV</button></div><div id="nbox"><div class="head" style="margin-top:0"><h3>Notes on the graph</h3><button id="nadd" class="alt">Add a note</button></div><ul class="rows" id="notes"></ul></div><ul class="rows" id="log"></ul><button id="allrows" class="alt" style="margin-top:12px" hidden></button><div id="keep"><button id="bup" class="alt">Back up</button><button id="restore" class="alt">Restore a backup</button></div></section>
+</main>
+<dialog id="dp" aria-labelledby="dph"><form method="dialog" novalidate><h2 id="dph"></h2>
+  <label for="pn">Name<input id="pn" maxlength="40" autocomplete="off"></label>
+  <label for="pg"><span id="pgl"></span><input id="pg" inputmode="decimal" autocomplete="off"></label>
+  <label for="pm"><span id="pml"></span><input id="pm" inputmode="decimal" autocomplete="off"></label>
+  <fieldset><legend>Line colour in Compare</legend><div id="cols"></div></fieldset><p id="perr" role="alert" style="color:var(--bad)" hidden></p>
+  <div class="acts"><button type="button" class="del" id="pdel">Delete person</button><button type="button" class="alt" data-x>Cancel</button><button class="main" id="psave">Save</button></div></form></dialog>
+<dialog id="de" aria-labelledby="deh"><form method="dialog" novalidate><h2 id="deh">Edit weight</h2>
+  <div class="two"><label for="ev"><span id="evl"></span><input id="ev" inputmode="decimal" autocomplete="off"></label><label for="ed">Date<input id="ed" type="date"></label></div>
+  <label for="ep">Person<select id="ep"></select></label>
+  <label for="eo" class="ck"><input id="eo" type="checkbox"> Keep in the log but leave off the graph</label><p id="eerr" role="alert" style="color:var(--bad)" hidden></p>
+  <div class="acts"><button type="button" class="del" id="edel">Delete weight</button><button type="button" class="alt" data-x>Cancel</button><button class="main">Save</button></div></form></dialog>
+<dialog id="dn" aria-labelledby="dnh"><form method="dialog" novalidate><div><h2 id="dnh"></h2><p class="soft" id="dnw"></p></div>
+  <div id="going" hidden></div>
+  <div><div id="chips" role="group" aria-label="Quick choices"></div><label for="nt" id="ntl">What's going on?<input id="nt" maxlength="60" autocomplete="off" placeholder="Cut, 2,000 calories a day"></label></div>
+  <div class="two"><label for="na">From week<input id="na" type="number" inputmode="numeric" min="1" step="1"></label><label for="nb">Until week<input id="nb" type="number" inputmode="numeric" min="1" step="1"></label></div>
+  <p class="soft" id="nh"></p><button type="button" class="alt" id="nend">Choose the end on the graph</button>
+  <p id="nerr" role="alert" style="color:var(--bad)" hidden></p>
+  <div class="acts"><button type="button" class="del" id="ndel">Delete note</button><button type="button" class="alt" data-x>Cancel</button><button class="main">Save</button></div></form></dialog>
+<dialog id="dt" aria-labelledby="dth"><form method="dialog" novalidate><h2 id="dth">Paste a list</h2>
+  <label for="txt">One weight per line, with a date if you have it<textarea id="txt" placeholder="2026-12-01 182.4&#10;12/8 181.6&#10;Dec 15, 180.9 lb"></textarea></label>
+  <p class="soft">Numbers without dates are counted back one day at a time from today, with the last one as today. A log of weekly weights, or of 7 daily weights followed by their average, is sorted into weeks instead. Calorie and body numbers are left out.</p>
+  <div class="acts"><button type="button" class="del" id="csvin" style="color:var(--ink);text-decoration:underline">Open a CSV file</button><button type="button" class="alt" data-x>Cancel</button><button class="main">Check the list</button></div></form>
+  <input id="csvf" type="file" accept=".csv,.txt,text/csv,text/plain" hidden></dialog>
+<dialog id="dr" aria-labelledby="drh"><form method="dialog" novalidate><h2 id="drh">Check before saving</h2>
+  <label for="rp">Save to<select id="rp"></select></label><p id="rs" class="soft" role="status"></p><label for="rx" class="ck" id="rxl"><input id="rx" type="checkbox"><span></span></label>
+  <div id="rl" style="display:grid;gap:12px"></div>
+  <div class="acts"><button type="button" class="alt" data-x>Cancel</button><button class="main" id="rsave"></button></div></form></dialog>
+<dialog id="db" aria-labelledby="dbh"><form method="dialog" novalidate><h2 id="dbh">Back up everything</h2><p id="bsay"></p>
+  <p id="berr" role="alert" hidden></p><button type="button" class="main" id="bcopy">Copy it</button><button type="button" class="alt" id="bfile">Save it as a file</button><button type="button" class="alt" data-x>Cancel</button></form></dialog>
+<dialog id="do" aria-labelledby="doh"><form method="dialog" novalidate><h2 id="doh">Restore a backup</h2>
+  <label for="otxt">Paste the backup you copied<textarea id="otxt" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea></label>
+  <p class="soft">This adds the backup to what's already here. If a weight is in both, the backup's copy is used.</p><p id="oerr" role="alert" hidden></p>
+  <div class="acts"><button type="button" class="del" id="ofile" style="text-decoration:underline">Open a file</button><button type="button" class="alt" data-x>Cancel</button><button class="main">Restore</button></div></form>
+  <input id="ofiles" type="file" accept=".json,.txt,application/json,text/plain" hidden></dialog>
+<div id="toast" role="status" hidden><span></span><button>Undo</button></div>
+<script src="phone.js"></script>
+<script src="logic.js"></script>
+<script src="reader.js"></script>
+<script src="app.js"></script>
+</body></html>
