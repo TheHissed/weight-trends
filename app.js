@@ -147,7 +147,7 @@ function sayOne(p) {
     return `<li${on ? '' : ' class="off"'}><button data-e="${esc(e.id)}" aria-label="Edit ${one(v)} ${unit} ${when(L.num(e.d))}"><span>${when(L.num(e.d))}</span><b>${one(v)} ${unit}</b><em>${!on ? e.k === 'd' ? 'daily' : 'off graph' : prev ? signed(v - L.conv(prev.v, prev.u, unit)) : 'first'}</em></button></li>`;
   }).join('') : `<li class="soft" style="padding-block:14px">Nothing logged for ${esc(p.name)} yet.</li>`;
   const ns = spans(p).reverse();
-  $('notes').innerHTML = ns.length ? ns.map(n => `<li><button data-n="${esc(n.id)}"><span>${esc(n.t)}</span><em>${n.open ? `From week ${weekNo(n.a)}, still going` : weekNo(n.a) === weekNo(n.b) ? `Week ${weekNo(n.a)}` : `Weeks ${weekNo(n.a)} to ${weekNo(n.b)}`}</em></button></li>`).join('') : '<li class="soft" style="padding-block:12px">None yet. Tap a point on the graph to add one.</li>';
+  $('notes').innerHTML = ns.length ? ns.map(n => `<li><button data-n="${esc(n.id)}"><span>${esc(n.t)}</span><em>${n.open ? `From week ${weekNo(n.a)}, still going` : weekNo(n.a) === weekNo(n.b) ? `Week ${weekNo(n.a)}` : `Weeks ${weekNo(n.a)} to ${weekNo(n.b)}`}</em></button></li>`).join('') : '<li class="soft" style="padding-block:12px">None yet. Tap the graph to add one.</li>';
   $('allrows').hidden = log.length <= 20; $('allrows').textContent = showAll ? 'Show the latest 20' : `Show all ${log.length}`;
 }
 function sayAll() {
@@ -187,7 +187,7 @@ function draw() {
   const X = d => left + (d - w.a) / (w.b - w.a) * (W - left - right), Y = v => top + (hi - v) / (hi - lo) * (H - top - bot);
   let h = '';
   // Notes: a labelled bar at the top with its days shaded below. One still going ends in an arrow and grows with the graph.
-  if (lanes && !inEffect.length) h += `<text x="${left}" y="20">Tap the graph to note a cut, bulk or change</text>`;
+  if (lanes && !inEffect.length) h += `<text x="${left}" y="20">Tap a point to change it, or add a note</text>`;
   for (const { n, x1, x2, y, tip, text, outside } of bars) {
     const wide = x2 - x1 - 2;
     h += `<rect x="${x1}" y="${y + 26}" width="${wide}" height="${H - bot - y - 26}" fill="#fff" opacity=".38"/><path d="M${x1} ${y + 26}V${H - bot}" stroke="var(--mark)" opacity=".6"/>`;
@@ -223,7 +223,7 @@ function draw() {
     for (const e of ends) { const n = e.s.p.name, x = W - right; h += `<path d="M${e.x + 7} ${e.y}L${x + 8} ${e.ly}" style="stroke:${line[e.s.p.slot][0]}" stroke-width="1" opacity=".7"/><text x="${x + 12}" y="${e.ly + 5}" style="fill:var(--fink);font-weight:600">${esc(n.length > max ? n.slice(0, max - 1) + '…' : n)}</text>`; }
   }
   svg.innerHTML = h + '<g id="cross"></g>';
-  svg.setAttribute('aria-label', all ? `Trend lines for ${set.map(s => s.p.name).join(', ')}` : `${$('title').textContent}. Use the left and right arrow keys to read each ${wk ? 'week' : 'day'}, and Enter to add a note.`);
+  svg.setAttribute('aria-label', all ? `Trend lines for ${set.map(s => s.p.name).join(', ')}` : `${$('title').textContent}. Use the left and right arrow keys to read each ${wk ? 'week' : 'day'}, and Enter to change one or add a note.`);
   hit = { bars, w, wk, inEffect, set, X, Y, W, H, left, right, top, bot, all, change, days: [...new Set(set.flatMap(s => s.pts.map(q => q.x)))].sort((a, b) => a - b), at: -1 };
 }
 // Places each note's bar in the first row where the bar and its label are clear of the others.
@@ -260,16 +260,19 @@ const hide = () => { $('tip').hidden = true; if ($('cross')) $('cross').innerHTM
 const point = e => { if (!hit) return; const x = e.clientX - $('svg').getBoundingClientRect().left; let b = 0; hit.days.forEach((d, i) => { if (Math.abs(hit.X(d) - x) < Math.abs(hit.X(hit.days[b]) - x)) b = i; }); show(b); };
 $('svg').addEventListener('pointermove', point); $('svg').addEventListener('pointerdown', point);
 $('svg').addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') hide(); }); $('svg').addEventListener('blur', hide);
-$('svg').addEventListener('keydown', e => { const k = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (k && hit) { e.preventDefault(); show(hit.at < 0 ? hit.days.length - 1 : hit.at + k); } else if (e.key === 'Enter' && hit && !hit.all && hit.at >= 0) { e.preventDefault(); tapped(hit.days[hit.at]); } else if (e.key === 'Escape') { hide(); stopPicking(); } });
+$('svg').addEventListener('keydown', e => { const k = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (k && hit) { e.preventDefault(); show(hit.at < 0 ? hit.days.length - 1 : hit.at + k); } else if (e.key === 'Enter' && hit && !hit.all && hit.at >= 0) { e.preventDefault(); picking ? tapped(hit.days[hit.at]) : spot(hit.days[hit.at]); } else if (e.key === 'Escape') { hide(); stopPicking(); } });
 document.addEventListener('pointerdown', e => { if (!$('plot').contains(e.target)) hide(); });
-// A tap on a note's bar opens it. A tap anywhere else adds a note there, or sets the end while one is being chosen.
+// A tap on a note's bar opens it, and a tap on a point opens that point. A tap anywhere else adds a note there, or sets the
+// end while one is being chosen.
 $('svg').addEventListener('click', e => {
   if (!hit || hit.all) return;
-  $('dn').addEventListener('close', () => $('svg').blur(), { once: true }); // no focus ring on the graph after a tap
+  for (const d of ['dn', 'dq']) $(d).addEventListener('close', () => $('svg').blur(), { once: true }); // no focus ring on the graph after a tap
   const box = $('svg').getBoundingClientRect(), x = e.clientX - box.left, y = e.clientY - box.top;
   if (!picking) {
     const near = hit.bars.filter(b => y >= b.y - 3 && y < b.y + 29).map(b => ({ b, d: Math.max(b.from - x, x - b.x2, 0) })).sort((p, q) => p.d - q.d)[0];
     if (near && near.d < 20) return note(near.b.n);
+    const p = hit.set[0].pts.map(q => ({ q, d: Math.hypot(hit.X(q.x) - x, hit.Y(q.y) - y) })).sort((a, b) => a.d - b.d)[0];
+    if (p.d < 24) return spot(p.q.x);
   }
   tapped(hit.w.a + (x - hit.left) / (hit.W - hit.left - hit.right) * (hit.w.b - hit.w.a));
 });
@@ -357,6 +360,28 @@ const marks = () => { for (const b of $('chips').children) b.setAttribute('aria-
 $('chips').onclick = e => { const c = e.target.dataset.c; if (!c) return; const old = CHIPS.find(x => $('nt').value.toLowerCase().startsWith(x.toLowerCase())); $('nt').value = old ? c + $('nt').value.slice(old.length) : c; marks(); };
 $('nt').oninput = $('nb').onchange = marks;
 let startDay = 0; // the exact day behind the sheet's From week, kept unless that week is changed
+// One point on the graph. It can stand for several weights, such as a week's daily ones. Changing or removing such a point
+// keeps those weights in the log but off the graph, so none of them are lost.
+let at = null;
+function spot(x) {
+  const p = who(), wk = weekly(), pts = points(p), i = pts.findIndex(q => q.x === x), q = pts[i]; if (!q) return note(null, x);
+  const from = plotted(p).filter(e => (wk ? L.weekOf(L.num(e.d), firstDay) : L.num(e.d)) === x); at = { x, y: +one(q.y), from, p }; hide(); fail('qerr');
+  $('qh').textContent = when(x); $('ql').textContent = `${q.n > 1 ? 'Average' : 'Weight'} in ${unit}`; $('qv').value = one(q.y);
+  $('qs').hidden = $('qr').hidden = q.n < 2; $('qs').textContent = `This point averages ${q.n} weights. If you change or remove it, they stay in the list but come off the graph. To fix just one, tap it here:`;
+  $('qr').innerHTML = q.n < 2 ? '' : from.map(e => `<li><button type="button" data-e="${esc(e.id)}"><span>${fmtD(L.num(e.d), { weekday: 'long' })}</span><b>${one(L.conv(e.v, e.u, unit))} ${unit}</b></button></li>`).join('');
+  $('qa').disabled = !i; $('qb').disabled = i === pts.length - 1; $('qa').onclick = () => spot(pts[i - 1].x); $('qb').onclick = () => spot(pts[i + 1].x);
+  if (!$('dq').open) $('dq').showModal();
+}
+$('qr').onclick = () => $('dq').close(); // the weight's own sheet opens next
+$('qn').onclick = () => { $('dq').close(); note(null, at.x); };
+const offGraph = e => ({ id: e.id, from: e, to: { ...e, k: 'd' } });
+$('qdel').onclick = () => { const { x, from } = at; $('dq').close(); undoable(from.length > 1 ? from.map(offGraph) : [{ id: from[0].id, from: from[0], to: null }], `${when(x)} removed`); };
+$('dq').querySelector('form').onsubmit = e => {
+  e.preventDefault(); const v = L.number($('qv').value), { x, y, from, p } = at, last = from.at(-1);
+  if (!v) return fail('qerr', 'Enter the weight as a number.'); if (v === y) return $('dq').close();
+  if (p.max && L.conv(v, unit, 'lb') > L.conv(p.max, p.mu, 'lb') + .001) return fail('qerr', `That's above the top of the graph, ${+one(L.conv(p.max, p.mu, unit))} ${unit}. You can change the top in Edit profile.`);
+  $('dq').close(); undoable(from.length > 1 ? [...from.map(offGraph), { id: uid(), from: null, to: { pid: p.id, d: last.d, v, u: unit, at: Date.now() } }] : [{ id: last.id, from: last, to: { ...last, v, u: unit } }], `${when(x)} is now ${one(v)} ${unit}`);
+};
 function note(n, day = L.num(L.today())) { // an existing note, or a new one starting on `day`
   editN = n; fail('nerr'); hide(); const wk = weekly(), at = n ? null : points(who()).find(q => q.x === day);
   $('dnh').textContent = n ? n.t : when(day); $('dnw').textContent = at ? `${one(at.y)} ${unit}${at.n > 1 ? ' average' : ''}` : ''; $('dnw').hidden = !at;

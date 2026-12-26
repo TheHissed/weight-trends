@@ -88,6 +88,7 @@ dialog form{padding:20px;display:grid;gap:16px}
 #chips,#going{display:flex;flex-wrap:wrap;gap:8px}#chips{margin-bottom:12px}#chips button,#going button{border:1px solid var(--line);font-weight:600}#chips button[aria-pressed=true]{background:var(--btn);color:var(--btnink)}
 #pick{position:absolute;inset:0 0 auto;z-index:3;display:flex;gap:8px;align-items:center;justify-content:space-between;background:var(--bg);color:var(--ink);border-radius:10px;padding:4px 4px 4px 14px;font-weight:600;box-shadow:0 4px 18px rgba(0,0,0,.28)}
 #svg{cursor:pointer}.all #svg{cursor:default}
+#qt{display:flex;align-items:center;justify-content:space-between;gap:8px}#qt button{font-size:24px;line-height:1;width:48px;padding:0}#qv{font-size:28px;font-weight:600;min-height:60px}#qr button{grid-template-columns:minmax(0,1fr) auto}
 #nbox{margin:10px 0 26px}#notes button{grid-template-columns:minmax(0,1fr) auto}#notes button span{white-space:normal;font-weight:600}
 #tip .in{white-space:normal;width:max-content;max-width:210px}
 .off b{font-weight:400;color:var(--soft)}
@@ -159,6 +160,11 @@ html{background:var(--field)}body{min-height:100vh}#warn{padding-top:calc(10px +
   <label for="ep">Person<select id="ep"></select></label>
   <label for="eo" class="ck"><input id="eo" type="checkbox"> Keep in the log but leave off the graph</label><p id="eerr" role="alert" style="color:var(--bad)" hidden></p>
   <div class="acts"><button type="button" class="del" id="edel">Delete weight</button><button type="button" class="alt" data-x>Cancel</button><button class="main">Save</button></div></form></dialog>
+<dialog id="dq" aria-labelledby="qh"><form method="dialog" novalidate><div id="qt"><button type="button" class="alt" id="qa" aria-label="Point before">‹</button><h2 id="qh"></h2><button type="button" class="alt" id="qb" aria-label="Point after">›</button></div>
+  <label for="qv"><span id="ql"></span><input id="qv" inputmode="decimal" autocomplete="off"></label><p id="qerr" role="alert" style="color:var(--bad)" hidden></p>
+  <p class="soft" id="qs"></p><ul class="rows" id="qr" style="margin-top:-8px"></ul>
+  <button type="button" class="alt" id="qn">Add a note here</button>
+  <div class="acts"><button type="button" class="del" id="qdel">Remove point</button><button type="button" class="alt" data-x>Cancel</button><button class="main">Save</button></div></form></dialog>
 <dialog id="dn" aria-labelledby="dnh"><form method="dialog" novalidate><div><h2 id="dnh"></h2><p class="soft" id="dnw"></p></div>
   <div id="going" hidden></div>
   <div><div id="chips" role="group" aria-label="Quick choices"></div><label for="nt" id="ntl">What's going on?<input id="nt" maxlength="60" autocomplete="off" placeholder="Cut, 2,000 calories a day"></label></div>
